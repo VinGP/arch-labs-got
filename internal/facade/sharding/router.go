@@ -25,10 +25,12 @@ type Router struct {
 	nodes    map[string]chat.Controller
 	topology Topology
 	path     string
+	syncDir  func(string) error
+	failure  error
 }
 
 func New(nodes map[string]chat.Controller, active []string, path string) (*Router, error) {
-	r := &Router{nodes: nodes, path: path, topology: Topology{Active: append([]string{}, active...), Owners: map[string]string{}}}
+	r := &Router{nodes: nodes, path: path, syncDir: syncDir, topology: Topology{Active: append([]string{}, active...), Owners: map[string]string{}}}
 	if path != "" {
 		b, err := os.ReadFile(path)
 		if err == nil {
@@ -116,10 +118,15 @@ func (r *Router) save(t Topology) error {
 	if err = f.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, r.path); err != nil {
+	if err = os.Rename(tmp, r.path); err != nil {
 		return err
 	}
-	return syncDir(filepath.Dir(r.path))
+	if err = r.syncDir(filepath.Dir(r.path)); err != nil {
+		// После rename владелец на диске уже мог измениться.
+		r.failure = chat.Fail(chat.Unavailable, "Не удалось синхронизировать топологию; перезапустите фасад")
+		return r.failure
+	}
+	return nil
 }
 func (r *Router) Topology() Topology { r.mu.RLock(); defer r.mu.RUnlock(); return clone(r.topology) }
 func (r *Router) Execute(ctx context.Context, q chat.Command) (chat.Result, error) {
@@ -135,6 +142,10 @@ func (r *Router) Execute(ctx context.Context, q chat.Command) (chat.Result, erro
 		}
 	}
 	r.mu.RLock()
+	if r.failure != nil {
+		r.mu.RUnlock()
+		return chat.Result{}, r.failure
+	}
 	_, exists := r.topology.Owners[name]
 	r.mu.RUnlock()
 	if !exists {
@@ -142,6 +153,10 @@ func (r *Router) Execute(ctx context.Context, q chat.Command) (chat.Result, erro
 			return chat.Result{}, chat.Fail(chat.Unauthorized, "Session is missing or expired")
 		}
 		r.mu.Lock()
+		if r.failure != nil {
+			r.mu.Unlock()
+			return chat.Result{}, r.failure
+		}
 		if _, ok := r.topology.Owners[name]; !ok {
 			next := clone(r.topology)
 			next.Owners[name] = Owner(name, next.Active)
@@ -155,6 +170,9 @@ func (r *Router) Execute(ctx context.Context, q chat.Command) (chat.Result, erro
 	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
+	if r.failure != nil {
+		return chat.Result{}, r.failure
+	}
 	id := r.topology.Owners[name]
 	if q.Op == "disconnectAll" {
 		user, err := r.nodes[id].Execute(ctx, chat.Command{Op: "username", Token: q.Token})
@@ -201,6 +219,9 @@ func (r *Router) Execute(ctx context.Context, q chat.Command) (chat.Result, erro
 func (r *Router) Rebalance(ctx context.Context, active []string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.failure != nil {
+		return r.failure
+	}
 	if err := r.validate(active); err != nil {
 		return err
 	}

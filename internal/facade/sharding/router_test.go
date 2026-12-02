@@ -2,6 +2,7 @@ package sharding
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"sync"
@@ -21,6 +22,33 @@ func call(t *testing.T, c chat.Controller, q chat.Command) chat.Result {
 		t.Fatal(err)
 	}
 	return r
+}
+
+func TestSyncFailureStopsRequestsUntilRestart(t *testing.T) {
+	n := nodes(t)
+	path := filepath.Join(t.TempDir(), "topology.json")
+	r, err := New(n, []string{"one"}, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := call(t, r, chat.Command{Op: "connect", Username: "alice"}).Token
+	call(t, r, chat.Command{Op: "send", Token: token, Text: "before"})
+	r.syncDir = func(string) error { return errors.New("sync failed") }
+	if err = r.Rebalance(context.Background(), []string{"two"}); err == nil {
+		t.Fatal("ожидалась ошибка синхронизации")
+	}
+	_, err = r.Execute(context.Background(), chat.Command{Op: "send", Token: token, Text: "must not commit"})
+	if chat.ErrorCode(err) != chat.Unavailable {
+		t.Fatalf("запись после неопределённого коммита: %v", err)
+	}
+	restarted, err := New(n, []string{"one"}, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	call(t, restarted, chat.Command{Op: "notifications", Token: token, Enabled: false})
+	if len(call(t, restarted, chat.Command{Op: "history", Token: token}).Messages) != 1 {
+		t.Fatal("неверная история после восстановления топологии")
+	}
 }
 func nodes(t *testing.T) map[string]chat.Controller {
 	t.Helper()

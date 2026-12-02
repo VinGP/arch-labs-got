@@ -44,6 +44,9 @@ func LoadController() (Controller, error) {
 	return cfg, cfg.Validate()
 }
 func (c Facade) Validate() error {
+	if strings.TrimSpace(c.HTTPAddr) == "" {
+		return errors.New("нужен HTTP_ADDR")
+	}
 	if c.PollTimeout <= 0 || c.PollTimeout > 30*time.Second {
 		return errors.New("POLL_TIMEOUT должен быть от 0 до 30 секунд")
 	}
@@ -56,6 +59,9 @@ func (c Facade) Validate() error {
 	return addresses(c.HTTPAddr, c.MetricsAddr, c.AdminAddr)
 }
 func (c Controller) Validate() error {
+	if strings.TrimSpace(c.RPCAddr) == "" {
+		return errors.New("нужен RPC_ADDR")
+	}
 	if c.Workers < 1 || c.SessionTimeout < time.Millisecond {
 		return errors.New("нужны CONTROLLER_THREADS > 0 и SESSION_TIMEOUT >= 1ms")
 	}

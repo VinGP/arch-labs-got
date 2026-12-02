@@ -43,3 +43,16 @@ func TestFacadeRejectsUnknownShard(t *testing.T) {
 	_, err := config.LoadFacade()
 	require.Error(t, err)
 }
+
+func TestRequiredAddresses(t *testing.T) {
+	t.Run("facade", func(t *testing.T) {
+		t.Setenv("HTTP_ADDR", "")
+		_, err := config.LoadFacade()
+		require.Error(t, err)
+	})
+	t.Run("controller", func(t *testing.T) {
+		t.Setenv("RPC_ADDR", "")
+		_, err := config.LoadController()
+		require.Error(t, err)
+	})
+}
