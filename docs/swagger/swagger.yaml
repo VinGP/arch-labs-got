@@ -1,0 +1,306 @@
+basePath: /
+definitions:
+  chat.Message:
+    properties:
+      id:
+        type: integer
+      sender:
+        type: string
+      sentAt:
+        type: string
+      text:
+        type: string
+    type: object
+  chat.UserState:
+    properties:
+      lastConnected:
+        type: string
+      name:
+        type: string
+      notificationsEnabled:
+        type: boolean
+      online:
+        type: boolean
+    type: object
+  router.ConnectRequest:
+    properties:
+      room:
+        example: default
+        type: string
+      username:
+        example: alice
+        type: string
+    type: object
+  router.DisconnectResponse:
+    properties:
+      disconnected:
+        type: integer
+    type: object
+  router.ErrorResponse:
+    properties:
+      error:
+        type: string
+    type: object
+  router.MessageRequest:
+    properties:
+      text:
+        example: Hello
+        type: string
+    type: object
+  router.NotificationsRequest:
+    properties:
+      enabled:
+        type: boolean
+    type: object
+info:
+  contact: {}
+  description: Чаты с шардированием. Сессия передаётся в cookie JSESSIONID.
+  title: Групповой чат — лабораторная 6
+  version: "1.0"
+paths:
+  /connect:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Имя пользователя и чат
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/router.ConnectRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/chat.UserState'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+      summary: Подключиться к чату
+      tags:
+      - chat
+  /disconnect:
+    post:
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+      security:
+      - Session: []
+      summary: Выйти из чата
+      tags:
+      - chat
+  /disconnect-all:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/router.DisconnectResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+      security:
+      - Session: []
+      summary: Выйти из всех чатов
+      tags:
+      - chat
+  /history:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/chat.Message'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+      security:
+      - Session: []
+      summary: Получить историю при выключенных уведомлениях
+      tags:
+      - chat
+  /messages:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Message
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/router.MessageRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+      security:
+      - Session: []
+      summary: Отправить сообщение
+      tags:
+      - chat
+  /notifications:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/chat.Message'
+            type: array
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+      security:
+      - Session: []
+      summary: Ожидать уведомления до 25 секунд
+      tags:
+      - chat
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Настройка уведомлений
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/router.NotificationsRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+      security:
+      - Session: []
+      summary: Настроить уведомления
+      tags:
+      - chat
+  /users:
+    get:
+      parameters:
+      - description: Username
+        in: query
+        name: username
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/chat.UserState'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/router.ErrorResponse'
+      security:
+      - Session: []
+      summary: Получить состояние пользователя
+      tags:
+      - chat
+securityDefinitions:
+  Session:
+    in: header
+    name: Cookie
+    type: apiKey
+swagger: "2.0"

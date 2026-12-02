@@ -1,0 +1,48 @@
+# Adapted from schedule-rsreu/schedule-api for this laboratory's layers.
+version: "2"
+run:
+  concurrency: 4
+  timeout: 5m
+  tests: true
+linters:
+  default: none
+  enable:
+    - bidichk
+    - copyloopvar
+    - durationcheck
+    - errcheck
+    - errorlint
+    - govet
+    - ineffassign
+    - nilerr
+    - nolintlint
+    - rowserrcheck
+    - staticcheck
+    - testifylint
+    - unused
+    - whitespace
+  settings:
+    govet:
+      enable-all: true
+      disable: [fieldalignment]
+    staticcheck:
+      checks: [all, -ST1000]
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    testifylint:
+      enable-all: true
+  exclusions:
+    generated: strict
+    rules:
+      - path: (.+)\.go$
+        text: 'Error return value of .*(Close|Stop|Remove|Kill|Wait|Copy).* is not checked'
+        linters: [errcheck]
+    paths: [bin, .cache]
+formatters:
+  enable: [goimports]
+  settings:
+    goimports:
+      local-prefixes: [arch-labs]
+  exclusions:
+    generated: strict

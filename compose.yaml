@@ -1,0 +1,89 @@
+services:
+  gateway:
+    build:
+      context: .
+      target: gateway
+    environment:
+      GATEWAY_WORKERS: "${GATEWAY_WORKERS:-auto}"
+    ports:
+      - "127.0.0.1:${CHAT_PORT:-8443}:443"
+    volumes:
+      - chat-tls:/etc/nginx/tls
+    networks: [edge]
+    depends_on: [facade]
+  facade:
+    build:
+      context: .
+      target: facade
+    environment:
+      HTTP_ADDR: ":8080"
+      METRICS_ADDR: ":9401"
+      ADMIN_ADDR: ":9402"
+      SHARDS: one=shard-one:9090,two=shard-two:9090,three=shard-three:9090
+      ACTIVE_SHARDS: "${ACTIVE_SHARDS:-one,two}"
+      TOPOLOGY_PATH: /app/data/topology.json
+      FACADE_SECURE_COOKIE: "true"
+      GIN_MODE: release
+    ports:
+      - "127.0.0.1:9402:9402"
+    volumes: [facade-data:/app/data]
+    networks: [edge, rpc]
+    depends_on: [shard-one, shard-two, shard-three]
+    stop_grace_period: 40s
+  shard-one:
+    build:
+      context: .
+      target: controller
+    environment: &shard-environment
+      RPC_ADDR: ":9090"
+      CHAT_DB: /app/data/chat.db
+      METRICS_ADDR: ":9400"
+      CONTROLLER_THREADS: "${CONTROLLER_THREADS:-32}"
+    volumes: [shard-one-data:/app/data]
+    networks: [rpc]
+    stop_grace_period: 15s
+  shard-two:
+    build:
+      context: .
+      target: controller
+    environment: *shard-environment
+    volumes: [shard-two-data:/app/data]
+    networks: [rpc]
+    stop_grace_period: 15s
+  shard-three:
+    build:
+      context: .
+      target: controller
+    environment: *shard-environment
+    volumes: [shard-three-data:/app/data]
+    networks: [rpc]
+    stop_grace_period: 15s
+  tests:
+    profiles: [test]
+    build:
+      context: .
+      target: tests
+    networks: [rpc]
+  lint:
+    profiles: [tools]
+    build:
+      context: .
+      target: tooling
+    command: [make, BIN=/usr/local/bin, lint]
+  generate:
+    profiles: [tools]
+    build:
+      context: .
+      target: tooling
+    command: [make, BIN=/usr/local/bin, generate]
+    volumes: [".:/src"]
+networks:
+  edge:
+  rpc:
+    internal: true
+volumes:
+  chat-tls:
+  facade-data:
+  shard-one-data:
+  shard-two-data:
+  shard-three-data:

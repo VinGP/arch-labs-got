@@ -1,0 +1,38 @@
+syntax = "proto3";
+package archlabs.chat;
+option go_package = "arch-labs/pkg/proto/pb";
+
+import "google/protobuf/timestamp.proto";
+
+service Controller { rpc Execute(Command) returns (Result); }
+message Command {
+  string operation = 1;
+  string room = 2;
+  string token = 3;
+  string username = 4;
+  string text = 5;
+  bool enabled = 6;
+  int64 timeout_millis = 7;
+  bytes state = 8;
+}
+message ChatMessage {
+  int64 id = 1;
+  string sender = 2;
+  string text = 3;
+  google.protobuf.Timestamp sent_at = 4;
+}
+message UserState {
+  string name = 1;
+  bool online = 2;
+  google.protobuf.Timestamp last_connected = 3;
+  bool notifications_enabled = 4;
+}
+message Result {
+  string token = 1;
+  string username = 2;
+  UserState user = 3;
+  repeated ChatMessage messages = 4;
+  repeated string rooms = 5;
+  bytes state = 6;
+  int32 count = 7;
+}
